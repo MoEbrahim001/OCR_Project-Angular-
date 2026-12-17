@@ -13,7 +13,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
 
-import { finalize } from 'rxjs';
+import { finalize, Subscription } from 'rxjs';
 
 import { RecordModel } from '../models/record.model';
 import { OcrService } from '../services/ocr.service';
@@ -125,6 +125,9 @@ export class RecordFormComponent implements OnDestroy {
   backFile: File | null = null;
   private frontOcrId = '';
   private backOcrId = '';
+  private frontOcrRequest?: Subscription;
+  private backOcrRequest?: Subscription;
+  private destroyed = false;
 
 
   frontPreview: string | null = null;
@@ -350,6 +353,7 @@ export class RecordFormComponent implements OnDestroy {
   ): void {
 
     this.frontFile = file;
+    this.frontOcrRequest?.unsubscribe();
     this.frontOcrId = '';
     this.frontPreview = null;
 
@@ -357,7 +361,7 @@ export class RecordFormComponent implements OnDestroy {
     this.createPreview(
       file,
       preview => {
-        if (this.frontFile !== file) return;
+        if (this.destroyed || this.frontFile !== file) return;
 
         this.frontPreview =
           preview;
@@ -370,12 +374,12 @@ export class RecordFormComponent implements OnDestroy {
     this.loadingFront = true;
 
 
-    this.ocr
+    this.frontOcrRequest = this.ocr
       .extractFront(file)
       .pipe(
 
         finalize(() => {
-          if (this.frontFile !== file) return;
+          if (this.destroyed || this.frontFile !== file) return;
 
           this.loadingFront =
             false;
@@ -387,8 +391,11 @@ export class RecordFormComponent implements OnDestroy {
       .subscribe({
 
         next: result => {
-          if (this.frontFile !== file) return;
+          if (this.destroyed || this.frontFile !== file) return;
           this.frontOcrId = this.toEnglishDigits(result.nationalId ?? '').trim();
+          if (!/^[0-9]{14}$/.test(this.frontOcrId)) {
+            this.openError('OCR could not read the national ID from the front. Rescan the front.');
+          }
 
           const data: any =
             result;
@@ -522,7 +529,7 @@ export class RecordFormComponent implements OnDestroy {
 
 
         error: error => {
-          if (this.frontFile !== file) return;
+          if (this.destroyed || this.frontFile !== file) return;
 
           console.error(
             'Front OCR error:',
@@ -553,6 +560,7 @@ export class RecordFormComponent implements OnDestroy {
   ): void {
 
     this.backFile = file;
+    this.backOcrRequest?.unsubscribe();
     this.backOcrId = '';
     this.backPreview = null;
 
@@ -560,7 +568,7 @@ export class RecordFormComponent implements OnDestroy {
     this.createPreview(
       file,
       preview => {
-        if (this.backFile !== file) return;
+        if (this.destroyed || this.backFile !== file) return;
 
         this.backPreview =
           preview;
@@ -573,12 +581,12 @@ export class RecordFormComponent implements OnDestroy {
     this.loadingBack = true;
 
 
-    this.ocr
+    this.backOcrRequest = this.ocr
       .extractBack(file)
       .pipe(
 
         finalize(() => {
-          if (this.backFile !== file) return;
+          if (this.destroyed || this.backFile !== file) return;
 
           this.loadingBack =
             false;
@@ -590,8 +598,11 @@ export class RecordFormComponent implements OnDestroy {
       .subscribe({
 
         next: result => {
-          if (this.backFile !== file) return;
+          if (this.destroyed || this.backFile !== file) return;
           this.backOcrId = this.toEnglishDigits(result.nationalId ?? '').trim();
+          if (!/^[0-9]{14}$/.test(this.backOcrId)) {
+            this.openError('OCR could not read the national ID from the back. Rescan the back.');
+          }
 
           const data: any =
             result;
@@ -696,7 +707,7 @@ export class RecordFormComponent implements OnDestroy {
 
 
         error: error => {
-          if (this.backFile !== file) return;
+          if (this.destroyed || this.backFile !== file) return;
 
           console.error(
             'Back OCR error:',
@@ -1377,6 +1388,7 @@ export class RecordFormComponent implements OnDestroy {
 
 
     reader.onerror = () => {
+      if (this.destroyed) return;
 
       this.openError(
         'Could not preview the selected image.'
@@ -2313,7 +2325,9 @@ const payload: RecordValue = {
   // =========================================================
 
   ngOnDestroy(): void {
-
+    this.destroyed = true;
+    this.frontOcrRequest?.unsubscribe();
+    this.backOcrRequest?.unsubscribe();
     this.stopCameraStream();
   }
 }

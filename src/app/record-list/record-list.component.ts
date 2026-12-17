@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 
 import { CommonModule } from '@angular/common';
+import { environment } from '../../environments/environments';
 import { FormsModule } from '@angular/forms';
 
 import {
@@ -2342,7 +2343,8 @@ onSearchClick(): void {
     normalizedPath.startsWith('Front/') ||
     normalizedPath.startsWith('Back/')
   ) {
-    return `${window.location.origin}/${normalizedPath}`;
+    const apiOrigin = new URL(environment.records.list, window.location.origin).origin;
+    return new URL(`/${normalizedPath}`, apiOrigin).href;
   }
 
   // Legacy records that still contain raw Base64

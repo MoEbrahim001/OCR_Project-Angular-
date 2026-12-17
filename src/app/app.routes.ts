@@ -4,7 +4,7 @@ import { AppLayout } from './layout/app-layout/app-layout';
 import { Dashboard } from './dashboard/dashboard';
 
 import { RecordListComponent } from './record-list/record-list.component';
-import { RecordFormComponent } from './record-form/record-form.component';
+import { RecordCreateComponent } from './record-create/record-create.component';
 
 
 export const routes: Routes = [
@@ -27,7 +27,7 @@ export const routes: Routes = [
 
       {
         path: 'form',
-        component: RecordFormComponent
+        component: RecordCreateComponent
       }
 
     ]
